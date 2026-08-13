@@ -219,3 +219,53 @@ services:
       sdr-controller:
         condition: service_started
         required: false
+
+  sensor-ms-mc-tracking:
+    image: ${VST_SENSOR_IMAGE}
+    profiles: ["sensor-ms-mc-tracking"]
+    user: "0:0"
+    runtime: nvidia
+    entrypoint: ["/bin/bash", "-c", "exec /home/vst/vst_release/launch_vst"]
+    environment:
+      - ADAPTOR=${VST_ADAPTOR:-vst_rtsp}
+      - NEED_RECORDING=false
+      - NEED_RTSPSERVER=false
+      - NEED_STORAGE=false
+      - NEED_STREAM_MONITORING=true
+      - HTTP_PORT=${SENSOR_HTTP_PORT:-30000}
+      - CENTRALIZE_DB_NAME=${CENTRALIZE_DB_NAME}
+      - CENTRALIZE_DB_USERNAME=${CENTRALIZE_DB_USERNAME}
+      - STREAM_PROCESSOR_MODULE_ENDPOINT=${STREAM_PROCESSOR_MODULE_ENDPOINT}
+      - VST_USE_SDRC=${VST_USE_SDRC:-false}
+      - VST_ENABLE_NOTIFICATION=${VST_ENABLE_NOTIFICATION:-${VST_USE_SDRC:-false}}
+      - RTSP_SERVER_MODULE_ENDPOINT=${STREAM_PROCESSOR_MODULE_ENDPOINT:-}
+      - DEEPSTREAM_ENABLE_SENSOR_ID_EXTRACTION=1
+    volumes:
+      - ${VST_CONFIG_PATH:-${VSS_APPS_DIR}/services/vios/configs}:/home/vst/vst_release/configs
+      - ${VSS_APPS_DIR}/developer-profiles/dev-profile-mc-tracking/vst/configs/vst_config.json:/home/vst/vst_release/configs/vst_config.json
+      - ${VSS_APPS_DIR}/developer-profiles/dev-profile-mc-tracking/vst/configs/notification_config.json:/home/vst/vst_release/configs/notification_config.json
+      - ${VST_DATA_PATH}:/home/vst/vst_release/vst_data
+      - ${VST_VIDEO_STORAGE_PATH}:/home/vst/vst_release/vst_video
+    container_name: vss-vios-sensor
+    ports:
+      - ${SENSOR_HTTP_HOST_PORT:-30000}:${SENSOR_HTTP_PORT:-30000}
+    networks:
+      default:
+        aliases:
+          - vss-vios-sensor
+    restart: on-failure
+    healthcheck:
+      test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/$${HTTP_PORT:-30000}'"]
+      timeout: 3s
+      interval: 10s
+      retries: 20
+      start_period: 5s
+    depends_on:
+      centralizedb:
+        condition: service_healthy
+      sensor-bp-wait-bp-configurator:
+        condition: service_completed_successfully
+        required: false
+      sdr-controller:
+        condition: service_started
+        required: false

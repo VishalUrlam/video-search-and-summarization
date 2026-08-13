@@ -342,6 +342,48 @@ Compose profiles for warehouse slices are defined in
 
 ---
 
+## MC-Tracking developer profile (interim)
+
+The **`mc-tracking`** developer profile (multi-camera 3D tracking, lifted from the warehouse MV3DT industry blueprint into its own developer-profile packaging) lives under **`developer-profiles/dev-profile-mc-tracking/`**. It is not yet wired into `dev-profile.sh`'s `up`/`down` flow, so for now, deploy and tear it down with direct Compose, the same shape as the warehouse industry profile above.
+
+**Stop the running deployment:**
+
+```bash
+cd /path/to/video-search-and-summarization/deploy/docker
+
+docker compose -f compose.yml \
+  --env-file containers.env \
+  --env-file developer-profiles/dev-profile-mc-tracking/.env \
+  --env-file developer-profiles/dev-profile-mc-tracking/overrides.env \
+  down
+```
+
+**Alternatively, to remove all the containers, images and volumes:**
+
+```bash
+docker compose -f compose.yml \
+  --env-file containers.env \
+  --env-file developer-profiles/dev-profile-mc-tracking/.env \
+  --env-file developer-profiles/dev-profile-mc-tracking/overrides.env \
+  down -v --rmi all
+```
+
+**Tear down all dangling volumes:**
+
+```bash
+docker volume ls -q -f "dangling=true" | xargs docker volume rm
+```
+
+**Cleanup all data** (calibration output, VST/nvstreamer runtime data, `data_log` volumes, and blueprint-configurator backups) **from the data directory:**
+
+```bash
+bash scripts/cleanup_all_datalog.sh -e developer-profiles/dev-profile-mc-tracking/.env
+```
+
+This deletes calibration output and VST/nvstreamer runtime data by default (matching `cleanup_all_datalog.sh`'s defaults) — pass `--skip-delete-calibration-data` and/or `--skip-delete-vst-data` to keep them. It does not touch `$VSS_DATA_DIR/models/` (downloaded models / built TensorRT engines) or `$VSS_DATA_DIR/videos/` / `$VSS_DATA_DIR/playback/` (sample media) — those aren't removed by this script for any profile.
+
+---
+
 ## Requirements
 
 - **Docker** and **Docker Compose** (Compose v2: `docker compose`)
