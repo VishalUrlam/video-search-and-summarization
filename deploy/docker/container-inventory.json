@@ -178,7 +178,7 @@
       "strategy": "external-pin",
       "platforms": ["linux/amd64"],
       "compose_image_names": ["vss-rt-cv-mv3dt-bev-fusion"],
-      "tag_variables": ["BEV_FUSION_MV3DT_TAG"]
+      "tag_variables": ["BEV_FUSION_MC_TRACKING_TAG"]
     },
     {
       "name": "sdr-mw-l",
