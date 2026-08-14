@@ -26,12 +26,15 @@ Match the user's request to a profile, then load that profile's reference for si
 | "deploy alerts" / "alert verification" / "real-time alerts" / "deploy for incident report" | `alerts` | [`references/alerts.md`](references/alerts.md) |
 | "deploy lvs" / "video summarization" | `lvs` | [`references/lvs-profile.md`](references/lvs-profile.md) |
 | "deploy search" / "video search" | `search` | [`references/search.md`](references/search.md) |
+| "deploy mc-tracking" / "multi-camera 3D tracking profile" / "multi-camera tracking with BEV fusion" | `mc-tracking` | [`references/mc-tracking.md`](references/mc-tracking.md) |
 | "deploy warehouse" / "warehouse blueprint" / "vss warehouse" | `warehouse` | [`references/warehouse.md`](references/warehouse.md) |
 | "debug warehouse" / "warehouse not working" / "warehouse FPS low" / "warehouse BEV out of sync" | `warehouse` (debug) | [`references/warehouse-debug.md`](references/warehouse-debug.md) |
 
 **Edge hardware routing** (DGX Spark, AGX/IGX Thor): see [`references/edge.md`](references/edge.md). DGX Spark uses the Spark Nano 9B standalone local LLM on port `30081`; AGX/IGX Thor uses the Edge 4B standalone vLLM fallback.
 
 **Each profile's reference owns its sizing table.** Don't pick a deployment shape from this file — open the profile reference and check minimum GPU count for the host's hardware against the (mode × platform) matrix there.
+
+**`mc-tracking` is interim.** It follows the same `dev-profile-<profile>/{.env,overrides.env,generated.env}` layout as every other profile, but isn't wired into `dev-profile.sh`'s `up`/`down` yet — deploy and tear it down with the direct `docker compose` commands in [`references/mc-tracking.md`](references/mc-tracking.md), not [`references/teardown.md`](references/teardown.md).
 
 ## Instructions
 

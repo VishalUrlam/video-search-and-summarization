@@ -50,7 +50,10 @@ ensure_models_from_manifest() {
     fi
 
     echo "##### Model download phase (manifest=${manifest}, script=${script}) #####"
-    bash "$script"
+    if ! bash "$script"; then
+        echo "ERROR: model download failed (script=${script}, manifest=${manifest}); refusing to start DeepStream without required model files" >&2
+        exit 1
+    fi
 }
 
 # Supplementary groups the runtime user needs for GPU access. Tegra ships
