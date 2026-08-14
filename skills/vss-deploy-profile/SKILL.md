@@ -34,7 +34,7 @@ Match the user's request to a profile, then load that profile's reference for si
 
 **Each profile's reference owns its sizing table.** Don't pick a deployment shape from this file — open the profile reference and check minimum GPU count for the host's hardware against the (mode × platform) matrix there.
 
-**`mc-tracking` is interim.** It follows the same `dev-profile-<profile>/{.env,overrides.env,generated.env}` layout as every other profile, but isn't wired into `dev-profile.sh`'s `up`/`down` yet — deploy and tear it down with the direct `docker compose` commands in [`references/mc-tracking.md`](references/mc-tracking.md), not [`references/teardown.md`](references/teardown.md).
+**`mc-tracking` uses direct Compose, not `dev-profile.sh`.** It follows the same `dev-profile-<profile>/{.env,overrides.env,generated.env}` layout as every other profile, but is deployed and torn down with the direct `docker compose` commands in [`references/mc-tracking.md`](references/mc-tracking.md), not [`references/teardown.md`](references/teardown.md) or `dev-profile.sh`'s `up`/`down`.
 
 ## Instructions
 

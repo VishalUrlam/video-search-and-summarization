@@ -85,7 +85,7 @@ docker compose -f compose.yml \
   up -d
 ```
 
-This matches the same three-file `--env-file` chain `dev-profile.sh` uses for wired-in profiles (`containers.env`, profile `.env`, profile `generated.env`) — only the wrapper script is missing for `mc-tracking`, not the underlying compose/env layering.
+This uses the same three-file `--env-file` chain (`containers.env`, profile `.env`, profile `generated.env`) and `dev-profile-<profile>/{.env,overrides.env,generated.env}` layout as the rest of the profiles — `mc-tracking` is deployed with direct `docker compose` commands rather than through `dev-profile.sh`.
 
 ## Perception model download (automatic)
 
@@ -105,7 +105,7 @@ Same manifest-driven pattern as other profiles: `ds-start-mc-tracking.sh` downlo
 
 ## Teardown
 
-This profile isn't in `dev-profile.sh`'s teardown flow either. Manual teardown commands (ordinary stop, full reset with `-v --rmi all`, dangling-volume cleanup, and `cleanup_all_datalog.sh` usage) are documented in [`deploy/docker/README.md` § MC-Tracking developer profile (interim)](../../../deploy/docker/README.md#mc-tracking-developer-profile-interim) — follow that section rather than `references/teardown.md` (which assumes the `dev-profile.sh`-managed profiles).
+Manual teardown commands (ordinary stop, full reset with `-v --rmi all`, dangling-volume cleanup, and `cleanup_all_datalog.sh` usage) are documented in [`deploy/docker/README.md` § MC-Tracking developer profile](../../../deploy/docker/README.md#mc-tracking-developer-profile) — follow that section rather than `references/teardown.md` (which assumes the `dev-profile.sh`-managed profiles).
 
 ## Debugging
 
