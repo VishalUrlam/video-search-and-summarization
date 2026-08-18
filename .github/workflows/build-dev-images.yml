@@ -129,7 +129,7 @@ jobs:
           git lfs pull --include="${{ matrix.lfs_include }}" --exclude=""
 
       - name: Verify RT Embed LFS shared objects
-        if: matrix.name == 'vss-rt-embed'
+        if: matrix.repository == 'vss-rt-embed'
         run: |
           mapfile -t lfs_assets < <(find services/rtvi/rt-embed/docker/binaries \
             -type f -name '*.so' -print)
@@ -212,6 +212,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: ${{ matrix.platforms }}
+          build-args: ${{ matrix.build_args || '' }}
           push: true
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
@@ -312,7 +313,7 @@ jobs:
           git lfs pull --include="${{ matrix.lfs_include }}" --exclude=""
 
       - name: Verify RT Embed LFS shared objects
-        if: matrix.name == 'vss-rt-embed'
+        if: matrix.repository == 'vss-rt-embed'
         run: |
           mapfile -t lfs_assets < <(find services/rtvi/rt-embed/docker/binaries \
             -type f -name '*.so' -print)
@@ -400,6 +401,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           platforms: ${{ matrix.platform }}
+          build-args: ${{ matrix.build_args || '' }}
           push: true
           cache-from: type=gha,scope=${{ matrix.name }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}-${{ matrix.arch }}
@@ -505,14 +507,19 @@ jobs:
       - name: Merge native platform images into multiarch candidate
         if: steps.preflight.outputs.skip != 'true' && steps.reuse.outputs.reuse != 'true'
         run: |
+          IFS=',' read -r -a platforms <<< "${{ matrix.platforms }}"
+          platform_images=()
+          for platform in "${platforms[@]}"; do
+            arch="${platform##*/}"
+            platform_images+=("${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}-${arch}")
+          done
           docker buildx imagetools create \
             --annotation "index:com.nvidia.vss.image_name=${{ matrix.name }}" \
             --annotation "index:com.nvidia.vss.source_path=${{ matrix.source_path }}" \
             --annotation "index:com.nvidia.vss.source_tree_sha=${{ steps.meta.outputs.tree_sha }}" \
             --tag "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}" \
             --tag "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.content_tag }}" \
-            "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}-amd64" \
-            "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}-arm64"
+            "${platform_images[@]}"
 
       - name: Verify pushed labels satisfy the container-source gate
         env:

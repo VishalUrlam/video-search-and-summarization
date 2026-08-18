@@ -265,7 +265,7 @@ def content_tag_missing(
 
 
 def matrix_entry(entry: dict) -> dict:
-    return {
+    matrix = {
         "name": entry["name"],
         "repository": entry.get("repository", entry["name"]),
         "tag_suffix": entry.get("tag_suffix", ""),
@@ -275,6 +275,9 @@ def matrix_entry(entry: dict) -> dict:
         "platforms": ",".join(entry["platforms"]),
         "source_path": entry["source_path"],
     }
+    if entry.get("build_args"):
+        matrix["build_args"] = entry["build_args"]
+    return matrix
 
 
 def to_matrix(entries: list[dict]) -> dict:
