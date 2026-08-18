@@ -810,6 +810,15 @@ function process_args() {
         vlm_model_type="$(get_env_value_from_files "VLM_MODEL_TYPE" "${_profile_env}" "${_profile_overrides_env}")"
       fi
 
+      # Nemotron 3 Nano 30B-A3B is validated for GB300, so prefer it for
+      # local LVS deployments. An explicit --llm selection always wins, and
+      # remote LLM deployments discover/use the model exposed by their endpoint.
+      if [[ "${profile}" == "lvs" ]] && [[ "${hardware_profile}" == "GB300" ]] \
+        && ! contains_element "llm" "${options_provided[@]}" \
+        && ! contains_element "use-remote-llm" "${options_provided[@]}"; then
+        llm="nvidia/nemotron-3-nano"
+      fi
+
       # Validate hardware profile value (from profile .env or --hardware-profile)
       _valid_hardware_profiles=('H100' 'GB300' 'L40S' 'RTXPRO4500BW' 'RTXPRO6000BW' 'DGX-SPARK' 'IGX-THOR' 'AGX-THOR' 'OTHER')
       if ! contains_element "${hardware_profile}" "${_valid_hardware_profiles[@]}"; then
@@ -1372,6 +1381,10 @@ function state_up() {
   elif [[ -n "${llm}" ]]; then
     set_env_var "LLM_NAME" "${llm}"
     set_env_var "LLM_NAME_SLUG" "$(get_llm_slug "${llm}")"
+  fi
+  if [[ "${hardware_profile}" == "GB300" ]] && [[ "${llm_mode}" != "remote" ]] \
+    && [[ "${llm}" == "nvidia/nemotron-3-nano" ]]; then
+    set_env_var "NEMOTRON_3_NANO_IMAGE_TAG" "2.0.6"
   fi
   if contains_element "${hardware_profile}" "${edge_hardware_profiles[@]}"; then
     set_env_var "LLM_DEVICE_ID" "0"

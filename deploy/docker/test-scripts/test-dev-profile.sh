@@ -1467,6 +1467,31 @@ run_dry_run_up_and_check_generated_env "generated.env HARDWARE_PROFILE OTHER" "b
  -i 127.0.0.1 -H OTHER -d -- \
   "HARDWARE_PROFILE" "OTHER"
 
+run_dry_run_up_and_check_generated_env "generated.env LVS GB300 defaults to Nemotron 3 Nano" "lvs" \
+ -i 127.0.0.1 -H GB300 -d -- \
+  "HARDWARE_PROFILE" "GB300" \
+  "LLM_NAME" "nvidia/nemotron-3-nano" \
+  "LLM_NAME_SLUG" "nemotron-3-nano" \
+  "NEMOTRON_3_NANO_IMAGE_TAG" "2.0.6"
+
+for _gb300_nemotron_env in \
+  "${REPO_ROOT}/deploy/docker/services/nim/nemotron-3-nano/hw-GB300.env" \
+  "${REPO_ROOT}/deploy/docker/services/nim/nemotron-3-nano/hw-GB300-shared.env"; do
+  if grep -Fq -- "--enable-auto-tool-choice --tool-call-parser qwen3_coder" "${_gb300_nemotron_env}"; then
+    echo "PASS: $(basename "${_gb300_nemotron_env}") enables Nemotron 3 tool calling"
+    ((TESTS_PASSED++)) || true
+  else
+    echo "FAIL: $(basename "${_gb300_nemotron_env}") does not enable Nemotron 3 tool calling"
+    ((TESTS_FAILED++)) || true
+  fi
+done
+
+run_dry_run_up_and_check_generated_env "generated.env LVS GB300 allows explicit 9B fallback" "lvs" \
+ -i 127.0.0.1 -H GB300 --llm nvidia/nvidia-nemotron-nano-9b-v2 -d -- \
+  "HARDWARE_PROFILE" "GB300" \
+  "LLM_NAME" "nvidia/nvidia-nemotron-nano-9b-v2" \
+  "LLM_NAME_SLUG" "nvidia-nemotron-nano-9b-v2"
+
 # DGX-SPARK: for each profile, run dry-run with -H DGX-SPARK and assert sbsa variants (keys from profile overrides.env).
 # DGX-SPARK (and IGX-THOR) are only valid for base and alerts
 for _profile in base alerts; do
