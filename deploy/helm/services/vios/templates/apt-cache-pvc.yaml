@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+{{- /*
+Shared APT package cache PVC. Compose parity with the vios_apt_cache named
+volume in deploy/docker/services/vios/streamprocessing/docker-compose.yaml.
+
+Claim name defaults to <Release>-vios-apt-cache; override via
+aptCache.claimName if a shared claim across releases is needed.
+
+Consumer subcharts (vios-streamprocessing, vios-nvstreamer) mount this
+read-only via their own aptCache.enabled toggle.
+*/}}
+{{- if and .Values.enabled (index .Values "aptCache") .Values.aptCache.enabled }}
+{{- $global := .Values.global | default dict }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.aptCache.claimName | default (printf "%s-vios-apt-cache" .Release.Name) }}
+  labels:
+    app.kubernetes.io/name: vios
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: apt-cache
+spec:
+  accessModes:
+    - {{ .Values.aptCache.accessMode | default "ReadWriteMany" }}
+  resources:
+    requests:
+      storage: {{ .Values.aptCache.size | default "2Gi" }}
+  {{- $gsc := index $global "storageClass" | default "" }}
+  {{- $sc := .Values.aptCache.storageClass | default $gsc }}
+  {{- if $sc }}
+  storageClassName: {{ $sc }}
+  {{- end }}
+{{- end }}

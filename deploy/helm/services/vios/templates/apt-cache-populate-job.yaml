@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+{{- /*
+Populator for the shared APT package cache PVC. Compose parity with the
+vios-apt-cache-init service in deploy/docker/services/vios/streamprocessing/
+docker-compose.yaml -- runs the same user_additional_install.sh in populate
+mode (VST_APT_CACHE_POPULATE=true) so consumers can install from the cache
+read-only instead of downloading ~138MB each cold start.
+
+Best-effort semantics (matching compose): the script errors non-fatally on
+populate failure via `|| echo ...`; consumers gracefully fall back to a
+normal networked install when the cache is empty or unusable (see the
+CACHE_MODE=false path in user_additional_install.sh).
+
+The Job pulls its image and the install script from the vios-streamprocessing
+subchart so the populator resolves to the exact package set the consumers
+install. If the vios-streamprocessing subchart is disabled, override
+aptCache.populator.image explicitly.
+
+Note: templates in a subchart's `charts/` dir render in the parent release's
+namespace; the ConfigMap referenced here is the one vios-nvstreamer creates
+(<Release>-vss-vios-nvstreamer-user-install-script). If that subchart is
+disabled, provide a script ConfigMap another way or override the image
+entrypoint via aptCache.populator.image to a variant that ships the
+cache-aware script baked in.
+*/}}
+{{- if and .Values.enabled (index .Values "aptCache") .Values.aptCache.enabled }}
+{{- $global := .Values.global | default dict }}
+{{- $spVals := (index .Values "vss-vios-streamprocessing") | default dict }}
+{{- $spImage := index $spVals "image" | default dict }}
+{{- $popImg := (.Values.aptCache.populator | default dict).image | default dict }}
+{{- $repo := (index $popImg "repository") | default (index $spImage "repository") | default "nvcr.io/nvstaging/vss-core/vss-vios-streamprocessing" }}
+{{- $tag := (index $popImg "tag") | default (index $spImage "tag") | default "1.4.0-26.08.1" }}
+{{- $pull := (index $popImg "pullPolicy") | default (index $spImage "pullPolicy") | default "IfNotPresent" }}
+{{- $nvVals := (index .Values "vss-vios-nvstreamer") | default dict }}
+{{- $scriptCm := printf "%s-vss-vios-nvstreamer-user-install-script" .Release.Name }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-vios-apt-cache-init
+  labels:
+    app.kubernetes.io/name: vios
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: apt-cache-init
+  annotations:
+    # Run before consumer pods start on install/upgrade. Weight -5 lands
+    # after PVC provisioning (default weight 0) and before Deployments.
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vios
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: apt-cache-init
+    spec:
+      restartPolicy: Never
+      {{- with (index $global "imagePullSecrets") }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: populate
+          image: {{ printf "%s:%s" $repo $tag | quote }}
+          imagePullPolicy: {{ $pull }}
+          # Match compose entrypoint: run the install script in populate mode
+          # gated on VST_INSTALL_ADDITIONAL_PACKAGES; best-effort so a
+          # transient apt error never blocks the release.
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              if [ "${VST_INSTALL_ADDITIONAL_PACKAGES}" = "true" ]; then
+                /home/vst/vst_release/tools/user_additional_install.sh \
+                  || echo "cache populate failed (best-effort); consumers will download"
+              else
+                echo "additional packages disabled; nothing to cache"
+              fi
+          env:
+            - name: VST_INSTALL_ADDITIONAL_PACKAGES
+              value: {{ (.Values.aptCache.populator | default dict).installAdditionalPackages | default "true" | quote }}
+            - name: VST_APT_CACHE_POPULATE
+              value: "true"
+            - name: VST_APT_CACHE_DIR
+              value: "/opt/apt-cache"
+            - name: VST_APT_MIRROR
+              value: {{ (.Values.aptCache.populator | default dict).aptMirror | default "" | quote }}
+          volumeMounts:
+            - name: apt-cache
+              mountPath: /opt/apt-cache
+            - name: user-install-script
+              mountPath: /home/vst/vst_release/tools/user_additional_install.sh
+              subPath: user_additional_install.sh
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+      volumes:
+        - name: apt-cache
+          persistentVolumeClaim:
+            claimName: {{ .Values.aptCache.claimName | default (printf "%s-vios-apt-cache" .Release.Name) }}
+        - name: user-install-script
+          configMap:
+            name: {{ $scriptCm }}
+            defaultMode: 493
+      {{- with .Values.aptCache.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.aptCache.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

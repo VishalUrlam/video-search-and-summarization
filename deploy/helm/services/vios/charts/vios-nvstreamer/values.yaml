@@ -39,6 +39,27 @@ env:
   NVSTREAMER_INSTALL_ADDITIONAL_PACKAGES: "true"
   # Point APT at an internal/nearby mirror. Empty uses the public archive.
   VST_APT_MIRROR: ""
+  # Directory the install script reads the shared APT package cache from when
+  # aptCache.enabled (parent chart) provisions a populated volume. Harmless
+  # when the directory is absent or empty: the script falls back to a normal
+  # networked install.
+  VST_APT_CACHE_DIR: "/opt/apt-cache"
+
+# Opt-in: mount the shared APT package cache PVC provisioned by the parent
+# vios chart (see vios/values.yaml aptCache) read-only at /opt/apt-cache.
+# When enabled, the install script installs from the cache instead of
+# downloading ~138MB per cold start. Compose parity with the vios_apt_cache
+# volume + vios-apt-cache-init service in deploy/docker/services/vios/
+# streamprocessing/docker-compose.yaml.
+#
+# Default false to preserve existing behavior; enabling requires the parent
+# chart's aptCache to be enabled and a working RWX (or single-node RWO)
+# storage class.
+aptCache:
+  enabled: false
+  # Claim name the parent chart provisions. Override if using an
+  # externally-managed PVC.
+  existingClaim: ""
 
 service:
   port: 31000

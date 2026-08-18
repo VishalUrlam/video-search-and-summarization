@@ -138,6 +138,12 @@ spec:
               value: {{ .Values.env.NVSTREAMER_INSTALL_ADDITIONAL_PACKAGES | quote }}
             - name: VST_APT_MIRROR
               value: {{ .Values.env.VST_APT_MIRROR | default "" | quote }}
+            # Compose parity: services/nvstreamer/base.yml exports
+            # VST_APT_CACHE_DIR so the install script activates cache mode
+            # when a populated cache is mounted. Harmless when the cache
+            # volume is absent: script falls back to a normal install.
+            - name: VST_APT_CACHE_DIR
+              value: {{ .Values.env.VST_APT_CACHE_DIR | default "/opt/apt-cache" | quote }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
@@ -158,6 +164,15 @@ spec:
             - name: user-install-script
               mountPath: /home/vst/vst_release/tools/user_additional_install.sh
               subPath: user_additional_install.sh
+            {{- if (.Values.aptCache | default dict).enabled }}
+            # Compose parity: vios_apt_cache:/opt/apt-cache:ro in base.yml.
+            # The install script installs from this cache when populated
+            # (see aptCache in parent vios chart) and falls back to a
+            # networked install if the cache is unusable.
+            - name: apt-cache
+              mountPath: /opt/apt-cache
+              readOnly: true
+            {{- end }}
           {{- with .Values.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -188,6 +203,12 @@ spec:
           {{- end }}
         - name: vst-data
           emptyDir: {}
+        {{- if (.Values.aptCache | default dict).enabled }}
+        - name: apt-cache
+          persistentVolumeClaim:
+            claimName: {{ .Values.aptCache.existingClaim | default (printf "%s-vios-apt-cache" .Release.Name) }}
+            readOnly: true
+        {{- end }}
         {{- if (.Values.ngcVideoSeed | default dict).enabled }}
         {{- if .Values.ngcVideoSeed.fromExistingClaim }}
         - name: ngc-bundle

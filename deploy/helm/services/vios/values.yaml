@@ -45,4 +45,45 @@ vss-vios-ingress:
 vss-vios-nvstreamer:
   enabled: false
 
+# Opt-in: shared APT package cache used by vios-streamprocessing and
+# vios-nvstreamer to avoid redownloading ~138MB per cold start. Compose parity
+# with the vios_apt_cache named volume + vios-apt-cache-init service in
+# deploy/docker/services/vios/streamprocessing/docker-compose.yaml.
+#
+# When enabled, provisions a PVC and a one-shot populator Job that uses the
+# streamprocessing image to fill the cache (VST_APT_CACHE_POPULATE=true). The
+# consumer subcharts (with their own aptCache.enabled=true) mount the PVC
+# read-only. Requires RWX storage for multi-pod sharing; single-node clusters
+# with RWO also work as long as consumers and the populator land on the
+# same node (pin with nodeSelector).
+#
+# Default false: the install script degrades gracefully when the cache is
+# absent -- it falls back to a normal networked install.
+aptCache:
+  enabled: false
+  # PVC name provisioned by this chart. Subchart aptCache.existingClaim
+  # overrides may point elsewhere.
+  claimName: ""     # default: <Release>-vios-apt-cache
+  size: 2Gi
+  storageClass: ""
+  accessMode: ReadWriteMany
+  # Populator Job runs the same user_additional_install.sh in populate mode
+  # (VST_APT_CACHE_POPULATE=true). Uses the vios-streamprocessing image by
+  # default so it resolves to the exact package set the consumers install.
+  populator:
+    # The image and script are inherited from vios-streamprocessing when
+    # blank. Override to pin an alternate populator image.
+    image:
+      repository: ""
+      tag: ""
+      pullPolicy: IfNotPresent
+    # VST_APT_MIRROR passthrough for the populator (matches consumer env).
+    aptMirror: ""
+    # Enable the packages install feature in the populator; matches the
+    # VST_INSTALL_ADDITIONAL_PACKAGES=true default in the streamprocessing
+    # subchart.
+    installAdditionalPackages: "true"
+  nodeSelector: {}
+  tolerations: []
+
 # Per-service non-toggle defaults live in each subchart’s own values.yaml (images, resources, …).

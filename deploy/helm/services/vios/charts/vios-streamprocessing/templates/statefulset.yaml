@@ -150,6 +150,16 @@ spec:
               mountPath: /home/vst/vst_release/streamer_videos
             - name: temp-files
               mountPath: /home/vst/vst_release/webroot/temp_files
+            {{- if (.Values.aptCache | default dict).enabled }}
+            # Compose parity: vios_apt_cache:/opt/apt-cache:ro in
+            # deploy/docker/services/vios/streamprocessing/docker-compose.yaml.
+            # The install script installs from this cache when populated
+            # (see aptCache in parent vios chart) and falls back to a
+            # networked install if the cache is unusable.
+            - name: apt-cache
+              mountPath: /opt/apt-cache
+              readOnly: true
+            {{- end }}
           {{- with .Values.livenessProbe }}
           livenessProbe:
             {{- toYaml . | nindent 12 }}
@@ -197,6 +207,12 @@ spec:
           {{- end }}
         - name: temp-files
           emptyDir: {}
+        {{- if (.Values.aptCache | default dict).enabled }}
+        - name: apt-cache
+          persistentVolumeClaim:
+            claimName: {{ .Values.aptCache.existingClaim | default (printf "%s-vios-apt-cache" .Release.Name) }}
+            readOnly: true
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

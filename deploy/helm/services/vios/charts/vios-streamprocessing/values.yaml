@@ -83,6 +83,13 @@ env:
   # Point APT at an internal/nearby mirror. Empty uses the public archive.
   - name: VST_APT_MIRROR
     value: ""
+  # Directory the install script reads the shared APT package cache from
+  # when aptCache.enabled (parent chart) provisions a populated volume.
+  # Harmless when the directory is absent or empty: the script falls back
+  # to a normal networked install. Compose parity: VST_APT_CACHE_DIR in
+  # deploy/docker/services/vios/streamprocessing/docker-compose.yaml.
+  - name: VST_APT_CACHE_DIR
+    value: /opt/apt-cache
   - name: CONTAINER_NAME
     value: vss-vios-streamprocessing
   - name: ADAPTOR
@@ -147,6 +154,22 @@ resources:
     nvidia.com/gpu: 1
 nodeSelector: {}
 tolerations: []
+
+# Opt-in: mount the shared APT package cache PVC provisioned by the parent
+# vios chart (see vios/values.yaml aptCache) read-only at /opt/apt-cache.
+# When enabled, the install script installs from the cache instead of
+# downloading ~138MB per cold start. Compose parity with the vios_apt_cache
+# volume + vios-apt-cache-init service in deploy/docker/services/vios/
+# streamprocessing/docker-compose.yaml.
+#
+# Default false to preserve existing behavior; enabling requires the parent
+# chart's aptCache to be enabled and a working RWX (or single-node RWO)
+# storage class.
+aptCache:
+  enabled: false
+  # Claim name the parent chart provisions. Override if using an
+  # externally-managed PVC.
+  existingClaim: ""
 
 # Compose parity with the wait-for-redis service in the warehouse profiles.
 waitForRedis:
